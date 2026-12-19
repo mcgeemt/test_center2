@@ -896,9 +896,10 @@
      * 1. Syncs instantaneously across multiple tabs/windows on the same machine via BroadcastChannel + localStorage.
      * 2. Ready for multi-PC cloud sync inside Microsoft Teams: paste your Firebase config below to enable cross-device sync.
      */
-   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js"; 
-    
+ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js"; 
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
    const firebaseConfig = {
         apiKey: "AIzaSyB4xInXqjodYXWbaB5Zsa6k4PulYaotWBo",
         authDomain: "osatc-seating-and-timers.firebaseapp.com",
@@ -914,9 +915,19 @@
     const analytics = getAnalytics(app);
 
     const STORAGE_KEY = "testing_center_seating_state_v1";
+    const seatsRef = ref(db, "testingCenter/seats");
     const channel = new BroadcastChannel("testing_center_sync_channel");
     let examState = {};
 
+    function broadcastState() {
+      set(seatsRef, examState).catch((err) => console.error("Sync failed:", err));
+    }
+
+    onValue(seatsRef, (snapshot) => {
+      examState = snapshot.val() || {};
+      renderAll();
+    });
+    
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) examState = JSON.parse(saved);
@@ -924,14 +935,6 @@
       console.warn("Could not read saved state", e);
     }
 
-    function broadcastState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(examState));
-        channel.postMessage({ type: "SYNC_STATE", payload: examState });
-      } catch (e) {
-        console.warn("Sync error", e);
-      }
-    }
 
     channel.onmessage = (event) => {
       if (event.data && event.data.type === "SYNC_STATE") {
