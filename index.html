@@ -896,6 +896,8 @@
      * 1. Syncs instantaneously across multiple tabs/windows on the same machine via BroadcastChannel + localStorage.
      * 2. Ready for multi-PC cloud sync inside Microsoft Teams: paste your Firebase config below to enable cross-device sync.
      */
+   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js"; 
     
    const firebaseConfig = {
         apiKey: "AIzaSyB4xInXqjodYXWbaB5Zsa6k4PulYaotWBo",
