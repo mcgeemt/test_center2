@@ -896,12 +896,22 @@
      * 1. Syncs instantaneously across multiple tabs/windows on the same machine via BroadcastChannel + localStorage.
      * 2. Ready for multi-PC cloud sync inside Microsoft Teams: paste your Firebase config below to enable cross-device sync.
      */
-   const FIREBASE_CONFIG = {
-      apiKey: "AIzaSyB4xInXqjodYXWbaB5Zsa6k4PulYaotWBo",
-      authDomain: "osatc-seating-and-timers.firebaseapp.com",
-      databaseURL: "https://osatc-seating-and-timers-default-rtdb.firebaseio.com/",
-      projectId: "osatc-seating-and-timers"
+   import { initializeApp } from "firebase/app";
+  import { getAnalytics } from "firebase/analytics";
+    
+   const firebaseConfig = {
+        apiKey: "AIzaSyB4xInXqjodYXWbaB5Zsa6k4PulYaotWBo",
+        authDomain: "osatc-seating-and-timers.firebaseapp.com",
+        databaseURL: "https://osatc-seating-and-timers-default-rtdb.firebaseio.com",
+        projectId: "osatc-seating-and-timers",
+        storageBucket: "osatc-seating-and-timers.firebasestorage.app",
+        messagingSenderId: "483229950028",
+        appId: "1:483229950028:web:46b96398be4545a60194e9",
+        measurementId: "G-KMNQJT7QXE"
     };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
 
     const STORAGE_KEY = "testing_center_seating_state_v1";
     const channel = new BroadcastChannel("testing_center_sync_channel");
