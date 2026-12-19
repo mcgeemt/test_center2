@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Testing Center Seating Chart &amp; Exam Timer</title>
+  <style>
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-panel: #ffffff;
+      --border-subtle: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --blue-num: #1d4ed8;
+      --green-active: #16a34a;
+      --yellow-warn: #eab308;
+      --red-expired: #dc2626;
+      --focus-ring: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top Header Bar */
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.6rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .header-left h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 0;
+      color: var(--text-primary);
+    }
+
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #16a34a;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .legend-box {
+      width: 13px;
+      height: 13px;
+      border: 1.5px solid #1e293b;
+      border-radius: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: bold;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .btn {
+      padding: 0.42rem 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: #ffffff;
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      background: #f8fafc;
+    }
+
+    .btn-primary {
+      background: #1d4ed8;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+
+    .btn-primary:hover {
+      background: #1e40af;
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #dc2626;
+    }
+
+    .btn-danger:hover {
+      background: #b91c1c;
+    }
+
+    .btn-warn {
+      background: #f59e0b;
+      color: #0f172a;
+      border-color: #d97706;
+    }
+
+    /* Main Workspace Layout */
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Floor Plan Container */
+    .floorplan-viewport {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: #e2e8f0;
+    }
+
+    .floorplan-card {
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.1);
+      padding: 0.75rem;
+      width: 100%;
+      max-width: 1120px;
+      aspect-ratio: 1024 / 768;
+      position: relative;
+    }
+
+    svg#testing-center-map {
+      width: 100%;
+      height: 100%;
+      display: block;
+      user-select: none;
+    }
+
+    /* Seat Interactive Group & 13px Checkbox */
+    .seat-node {
+      cursor: pointer;
+    }
+
+    .seat-node:hover .seat-checkbox-bg {
+      stroke-width: 2;
+      stroke: #1d4ed8;
+    }
+
+    .seat-label-text {
+      font-size: 13px;
+      font-weight: 700;
+      fill: var(--blue-num);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .room-label-text {
+      font-size: 13px;
+      font-weight: 700;
+      fill: #0f172a;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    /* Hover Tooltip */
+    #seat-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 0.55rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.25);
+      z-index: 100;
+      display: none;
+      min-width: 145px;
+    }
+
+    #seat-tooltip .tt-seat {
+      font-weight: 700;
+      color: #93c5fd;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 0.2rem;
+      margin-bottom: 0.25rem;
+    }
+
+    /* Collapsible Right Summary Sidebar */
+    aside#summary-sidebar {
+      width: 320px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.2s ease, transform 0.2s ease;
+      flex-shrink: 0;
+      z-index: 15;
+    }
+
+    aside#summary-sidebar.collapsed {
+      width: 44px;
+    }
+
+    .sidebar-header {
+      padding: 0.75rem;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    aside#summary-sidebar.collapsed .sidebar-header {
+      justify-content: center;
+      padding: 0.75rem 0.25rem;
+    }
+
+    aside#summary-sidebar.collapsed .sidebar-title-wrap,
+    aside#summary-sidebar.collapsed .summary-list {
+      display: none;
+    }
+
+    .sidebar-title-wrap h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .sidebar-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .summary-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .summary-empty {
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      margin-top: 2rem;
+      padding: 0 1rem;
+    }
+
+    .summary-card {
+      width: 100%;
+      text-align: left;
+      background: #f8fafc;
+      border: 1.5px solid var(--border-subtle);
+      border-left-width: 5px;
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: transform 0.1s, box-shadow 0.15s;
+    }
+
+    .summary-card:hover {
+      background: #f1f5f9;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    .summary-card.status-active {
+      border-left-color: var(--green-active);
+    }
+
+    .summary-card.status-warning {
+      border-left-color: var(--yellow-warn);
+      background: #fefce8;
+    }
+
+    .summary-card.status-expired {
+      border-left-color: var(--red-expired);
+      background: #fef2f2;
+    }
+
+    .summary-card.status-paused {
+      border-left-color: #64748b;
+      opacity: 0.85;
+    }
+
+    .sc-left {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .sc-seat {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .sc-initials {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .sc-right {
+      text-align: right;
+    }
+
+    .sc-time {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .sc-status-tag {
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    /* Toast Notification Stack */
+    #toast-container {
+      position: fixed;
+      top: 4.25rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      width: 92%;
+      max-width: 440px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      animation: slideDown 0.2s ease-out;
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .toast-warning {
+      background: #fef08a;
+      border: 2px solid #ca8a04;
+      color: #422006;
+    }
+
+    .toast-expired {
+      background: #fee2e2;
+      border: 2px solid #dc2626;
+      color: #7f1d1d;
+    }
+
+    .toast-body strong {
+      display: block;
+      font-size: 0.92rem;
+      margin-bottom: 0.2rem;
+    }
+
+    .toast-body span {
+      font-size: 0.82rem;
+    }
+
+    .toast-close {
+      background: rgba(0, 0, 0, 0.08);
+      border: none;
+      border-radius: 4px;
+      padding: 0.25rem 0.55rem;
+      font-weight: 700;
+      font-size: 0.8rem;
+      color: inherit;
+    }
+
+    /* Modal Dialogs */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: #ffffff;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 430px;
+      padding: 1.35rem;
+      box-shadow: 0 20px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-dialog h3 {
+      margin: 0 0 0.25rem 0;
+      font-size: 1.15rem;
+    }
+
+    .modal-sub {
+      margin: 0 0 1rem 0;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.4rem;
+    }
+
+    .pill-btn {
+      padding: 0.35rem 0.65rem;
+      border-radius: 5px;
+      border: 1.5px solid var(--border-subtle);
+      background: #f8fafc;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .pill-btn.selected {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .calc-preview {
+      background: #f1f5f9;
+      border-radius: 6px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.88rem;
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+      margin-top: 1.25rem;
+    }
+
+    .manage-actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    .confirm-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      padding: 0.85rem;
+      margin-top: 0.75rem;
+      display: none;
+    }
+
+    .confirm-box.visible {
+      display: block;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Screen Reader Live Announcer -->
+  <div id="sr-announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- Top Header -->
+  <header>
+    <div class="header-left">
+      <h1>Testing Center Seating &amp; Timer</h1>
+      <span class="sync-badge" id="sync-status" title="Real-time multi-user sync active">
+        <span class="sync-dot"></span>
+        <span id="sync-label">Live Sync Active</span>
+      </span>
+    </div>
+
+    <div class="legend" aria-label="Seat status legend">
+      <span class="legend-item">
+        <span class="legend-box" style="background:#fff;"></span> Available
+      </span>
+      <span class="legend-item">
+        <span class="legend-box" style="background:#16a34a;color:#fff;border-color:#16a34a;">✓</span> Active (&gt;5m)
+      </span>
+      <span class="legend-item">
+        <span class="legend-box" style="background:#eab308;color:#0f172a;border-color:#ca8a04;">◷</span> &le;5 Min Left
+      </span>
+      <span class="legend-item">
+        <span class="legend-box" style="background:#dc2626;color:#fff;border-color:#dc2626;">✕</span> Time Up
+      </span>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-danger" id="btn-eod-reset" style="display:none;">
+        End of Day Reset
+      </button>
+    </div>
+  </header>
+
+  <!-- Notification Toast Area -->
+  <div id="toast-container" role="region" aria-label="Timer alerts"></div>
+
+  <!-- Hover Tooltip -->
+  <div id="seat-tooltip" role="tooltip"></div>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <main class="floorplan-viewport" aria-label="Testing center seating chart">
+      <div class="floorplan-card">
+        <svg id="testing-center-map" viewBox="0 0 1024 768" role="img" aria-label="Testing Center Floor Plan with Rooms 150, 144, 144A, and 144B">
+          <defs>
+            <!-- CAD Chair Symbol matching blueprint -->
+            <g id="cad-chair">
+              <rect x="-10" y="-8" width="20" height="14" rx="2" fill="#ffffff" stroke="#000000" stroke-width="1.8"/>
+              <path d="M-8,6 L8,6 L7,11 L-7,11 Z" fill="#ffffff" stroke="#000000" stroke-width="1.8"/>
+              <rect x="-12" y="-5" width="2.5" height="9" rx="1" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+              <rect x="9.5" y="-5" width="2.5" height="9" rx="1" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+            </g>
+
+            <!-- Water Fountain Symbol matching blueprint (blue droplet inside double circle) -->
+            <g id="cad-fountain">
+              <circle cx="0" cy="0" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+              <circle cx="0" cy="0" r="8.5" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+              <path d="M0,-5.5 C0,-5.5 -4.2,0 -4.2,2.8 A4.2,4.2 0 0,0 4.2,2.8 C4.2,0 0,-5.5 0,-5.5 Z" fill="#0ea5e9" stroke="#0369a1" stroke-width="0.8"/>
+            </g>
+          </defs>
+
+          <!-- Background -->
+          <rect x="0" y="0" width="1024" height="768" fill="#ffffff"/>
+
+          <!-- EXTERIOR ARCHITECTURAL WALLS -->
+          <!-- Curved Top Wall & Left Restroom Wing -->
+          <path d="M 10,120 Q 430,-10 875,118 L 875,235 L 995,235 L 995,435 L 875,435 L 875,585 L 380,585 L 325,365 L 325,240 L 10,240 Z"
+                fill="none" stroke="#000000" stroke-width="11" stroke-linejoin="miter"/>
+
+          <!-- Clear white interior fill over outer path stroke thickness -->
+          <path d="M 16,125 Q 430,-3 869,123 L 869,241 L 989,241 L 989,429 L 869,429 L 869,579 L 385,579 L 331,364 L 331,234 L 16,234 Z"
+                fill="#ffffff"/>
+
+          <!-- RESTROOM (Far Left) -->
+          <line x1="122" y1="92" x2="122" y2="180" stroke="#000000" stroke-width="7"/>
+          <line x1="78" y1="218" x2="122" y2="218" stroke="#000000" stroke-width="5"/>
+          <!-- Door Swing -->
+          <path d="M 122,180 A 38,38 0 0,0 84,218" fill="none" stroke="#000000" stroke-width="1"/>
+          <line x1="122" y1="180" x2="84" y2="218" stroke="#000000" stroke-width="1.2"/>
+
+          <!-- Architectural Sink (Top-left in restroom, matching blueprint) -->
+          <g transform="translate(18, 132)">
+            <rect x="0" y="0" width="24" height="26" fill="#000000"/>
+            <rect x="4" y="4" width="14" height="18" rx="3" fill="#ffffff"/>
+            <circle cx="11" cy="13" r="2" fill="#000000"/>
+            <rect x="1" y="11" width="6" height="4" fill="#000000"/>
+          </g>
+
+          <!-- Architectural Toilet (Bottom-left in restroom, matching blueprint) -->
+          <g transform="translate(16, 200)">
+            <rect x="0" y="0" width="8" height="22" rx="1" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+            <path d="M 8,3 L 22,3 A 9,8 0 0,1 22,19 L 8,19 Z" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+          </g>
+
+          <!-- Water Fountain next to restroom wall -->
+          <use href="#cad-fountain" x="137" y="135"/>
+
+          <!-- Main Corridor Entry Door Swing (Left of Seat 3) -->
+          <rect x="268" y="232" width="44" height="14" fill="#ffffff"/>
+          <path d="M 270,235 A 38,38 0 0,0 308,273" fill="none" stroke="#000000" stroke-width="1"/>
+          <line x1="270" y1="235" x2="308" y2="273" stroke="#000000" stroke-width="1.2"/>
+
+          <!-- INTERIOR WALLS DIVIDING 150, 144, 144B, 144A -->
+          <!-- Horizontal wall between Room 150 and Room 144 -->
+          <line x1="348" y1="396" x2="462" y2="396" stroke="#000000" stroke-width="5"/>
+          <line x1="496" y1="396" x2="869" y2="396" stroke="#000000" stroke-width="5"/>
+          <!-- Door swing into 144 -->
+          <path d="M 462,396 A 34,34 0 0,1 496,362" fill="none" stroke="#000000" stroke-width="1"/>
+          <line x1="496" y1="396" x2="496" y2="362" stroke="#000000" stroke-width="1.2"/>
+
+          <!-- Wall between 144/150 and 144A/144B -->
+          <line x1="869" y1="235" x2="869" y2="255" stroke="#000000" stroke-width="6"/>
+          <line x1="869" y1="292" x2="869" y2="375" stroke="#000000" stroke-width="6"/>
+          <line x1="869" y1="412" x2="869" y2="579" stroke="#000000" stroke-width="6"/>
+
+          <!-- Door swing 144B -->
+          <path d="M 869,292 A 36,36 0 0,0 905,256" fill="none" stroke="#000000" stroke-width="1"/>
+          <line x1="869" y1="256" x2="905" y2="256" stroke="#000000" stroke-width="1.2"/>
+
+          <!-- Door swing 144A -->
+          <path d="M 869,375 A 36,36 0 0,0 905,411" fill="none" stroke="#000000" stroke-width="1"/>
+          <line x1="869" y1="411" x2="905" y2="411" stroke="#000000" stroke-width="1.2"/>
+
+          <!-- Partition between 144B and 144A -->
+          <line x1="918" y1="333" x2="989" y2="333" stroke="#000000" stroke-width="5"/>
+          <line x1="918" y1="312" x2="918" y2="354" stroke="#000000" stroke-width="4"/>
+
+          <!-- Desks inside 144B & 144A -->
+          <rect x="920" y="302" width="68" height="62" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+          <line x1="954" y1="302" x2="954" y2="364" stroke="#000000" stroke-width="1.5"/>
+          <line x1="920" y1="333" x2="988" y2="333" stroke="#000000" stroke-width="3"/>
+          <!-- Chairs in 144B (facing down toward desk) -->
+          <use href="#cad-chair" transform="translate(937, 286) rotate(180)"/>
+          <use href="#cad-chair" transform="translate(971, 286) rotate(180)"/>
+          <!-- Chairs in 144A (facing up toward desk) -->
+          <use href="#cad-chair" transform="translate(937, 380)"/>
+          <use href="#cad-chair" transform="translate(971, 380)"/>
+
+          <!-- Room Labels -->
+          <text x="438" y="362" font-size="22" font-weight="800" fill="#1e293b">150</text>
+          <text x="438" y="475" font-size="22" font-weight="800" fill="#1e293b">144</text>
+
+          <!-- Structural Pillar in Room 150 -->
+          <rect x="615" y="232" width="26" height="26" fill="#0f172a"/>
+          <rect x="621" y="238" width="14" height="14" fill="none" stroke="#64748b" stroke-width="1"/>
+
+          <!-- Check-in Reception Desk & Lockers (Bottom) -->
+          <g>
+            <!-- Lower Left Entry Vestibule & Reception Desk -->
+            <path d="M 385,579 L 418,728 L 615,728 L 615,705 L 438,705 L 408,579 Z" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+            <line x1="552" y1="705" x2="552" y2="728" stroke="#000000" stroke-width="2"/>
+            <!-- Reception chairs -->
+            <use href="#cad-chair" transform="translate(442, 650) rotate(90)"/>
+            <use href="#cad-chair" transform="translate(472, 686) rotate(180)"/>
+            <use href="#cad-chair" transform="translate(585, 686) rotate(180)"/>
+
+            <!-- Lower Door Swing into 144 -->
+            <rect x="424" y="572" width="38" height="12" fill="#ffffff"/>
+            <path d="M 426,576 A 35,35 0 0,1 461,541" fill="none" stroke="#000000" stroke-width="1"/>
+            <line x1="426" y1="576" x2="461" y2="541" stroke="#000000" stroke-width="1.2"/>
+
+            <!-- Side cabinet left of 43/44 -->
+            <rect x="386" y="486" width="22" height="84" fill="#ffffff" stroke="#000000" stroke-width="2.5"/>
+            <line x1="398" y1="486" x2="398" y2="570" stroke="#000000" stroke-width="1.5"/>
+
+            <!-- Testing Center Lockers -->
+            <rect x="646" y="588" width="166" height="44" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+            <text x="729" y="608" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">TESTING CENTER LOCKERS</text>
+          </g>
+
+          <!-- LAYER FOR DESKS, CHAIRS & INTERACTIVE SEAT CHECKBOXES -->
+          <g id="desks-layer"></g>
+          <g id="seats-layer"></g>
+        </svg>
+      </div>
+    </main>
+
+    <!-- Collapsible Right Student Summary Panel -->
+    <aside id="summary-sidebar" aria-label="Active student timers summary">
+      <div class="sidebar-header">
+        <div class="sidebar-title-wrap">
+          <h2>Student Timers (<span id="active-count">0</span>)</h2>
+          <div class="sidebar-subtitle">Click any student to manage</div>
+        </div>
+        <button type="button" class="btn" id="btn-toggle-sidebar" aria-expanded="true" aria-label="Collapse student summary panel" title="Collapse/Expand Summary">
+          &raquo;
+        </button>
+      </div>
+      <div class="summary-list" id="summary-list">
+        <div class="summary-empty">No active exams. Click any seat checkbox on the map to start a timer.</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MODAL 1: Start New Exam Timer -->
+  <div class="modal-backdrop" id="modal-start" role="dialog" aria-modal="true" aria-labelledby="modal-start-title">
+    <div class="modal-dialog">
+      <h3 id="modal-start-title">Assign Seat &amp; Start Timer</h3>
+      <p class="modal-sub" id="modal-start-seat-label">Station #</p>
+
+      <form id="form-start-timer">
+        <div class="form-group">
+          <label for="input-initials">Student Initials</label>
+          <input type="text" id="input-initials" class="form-control" maxlength="6" placeholder="e.g., J.D." required autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label for="input-minutes">Base Exam Time (Minutes)</label>
+          <input type="number" id="input-minutes" class="form-control" min="1" max="600" value="60" required />
+          <div class="pill-row" role="group" aria-label="Quick select exam duration">
+            <button type="button" class="pill-btn time-preset" data-mins="50">50 min</button>
+            <button type="button" class="pill-btn time-preset selected" data-mins="60">60 min</button>
+            <button type="button" class="pill-btn time-preset" data-mins="75">75 min</button>
+            <button type="button" class="pill-btn time-preset" data-mins="120">120 min</button>
+            <button type="button" class="pill-btn time-preset" data-mins="180">180 min</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Extra Time Accommodation</label>
+          <div class="pill-row" role="group" aria-label="Extra time percentage">
+            <button type="button" class="pill-btn extra-preset selected" data-extra="0">0%</button>
+            <button type="button" class="pill-btn extra-preset" data-extra="50">+50%</button>
+            <button type="button" class="pill-btn extra-preset" data-extra="100">+100%</button>
+            <button type="button" class="pill-btn extra-preset" data-extra="150">+150%</button>
+            <button type="button" class="pill-btn extra-preset" data-extra="200">+200%</button>
+          </div>
+        </div>
+
+        <div class="calc-preview">
+          <span>Total Calculated Time:</span>
+          <strong id="total-time-preview">60 min (01:00:00)</strong>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn" id="btn-cancel-start">Cancel</button>
+          <button type="submit" class="btn btn-primary">Start Exam Timer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Manage Active Timer (Add Time / Pause / Turn Off) -->
+  <div class="modal-backdrop" id="modal-manage" role="dialog" aria-modal="true" aria-labelledby="modal-manage-title">
+    <div class="modal-dialog">
+      <h3 id="modal-manage-title">Manage Exam Timer</h3>
+      <p class="modal-sub" id="modal-manage-info">Seat — Student</p>
+
+      <div class="calc-preview">
+        <span>Remaining Time:</span>
+        <strong id="manage-remaining-display" style="font-size:1.15rem;">00:00</strong>
+      </div>
+
+      <div class="form-group">
+        <label for="input-add-mins">Add Additional Time (Minutes)</label>
+        <div style="display:flex; gap:0.5rem;">
+          <input type="number" id="input-add-mins" class="form-control" min="1" max="240" value="15" />
+          <button type="button" class="btn btn-primary" id="btn-add-time">+ Add Time</button>
+        </div>
+      </div>
+
+      <div class="manage-actions-grid">
+        <button type="button" class="btn btn-warn" id="btn-toggle-pause">Pause Timer</button>
+        <button type="button" class="btn btn-danger" id="btn-prompt-turnoff">Turn Off Timer</button>
+      </div>
+
+      <!-- Reset Confirmation Box -->
+      <div class="confirm-box" id="turnoff-confirm-box">
+        <p style="margin:0 0 0.65rem 0; font-size:0.85rem; font-weight:600; color:#7f1d1d;">
+          Are you sure you want to turn off and clear this timer? This cannot be undone.
+        </p>
+        <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
+          <button type="button" class="btn" id="btn-cancel-turnoff">Keep Timer</button>
+          <button type="button" class="btn btn-danger" id="btn-confirm-turnoff">Yes, Clear Timer</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btn-close-manage">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: End of Day PIN Reset -->
+  <div class="modal-backdrop" id="modal-pin" role="dialog" aria-modal="true" aria-labelledby="modal-pin-title">
+    <div class="modal-dialog">
+      <h3 id="modal-pin-title">End of Day Reset</h3>
+      <p class="modal-sub">Enter the 4-digit proctor PIN to clear all seats and timers.</p>
+      <form id="form-pin-reset">
+        <div class="form-group">
+          <label for="input-pin">Proctor PIN</label>
+          <input type="password" id="input-pin" class="form-control" maxlength="4" inputmode="numeric" placeholder="••••" required />
+          <div id="pin-error" style="color:#dc2626; font-size:0.8rem; margin-top:0.35rem; display:none;">
+            Incorrect PIN. Please try again.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" id="btn-cancel-pin">Cancel</button>
+          <button type="submit" class="btn btn-danger">Clear All Seats</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    /**
+     * REAL-TIME MULTI-USER SYNC ENGINE
+     * 1. Syncs instantaneously across multiple tabs/windows on the same machine via BroadcastChannel + localStorage.
+     * 2. Ready for multi-PC cloud sync inside Microsoft Teams: paste your Firebase config below to enable cross-device sync.
+     */
+   const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB4xInXqjodYXWbaB5Zsa6k4PulYaotWBo",
+      authDomain: "osatc-seating-and-timers.firebaseapp.com",
+      databaseURL: "",
+      projectId: "osatc-seating-and-timers"
+    };
+
+    const STORAGE_KEY = "testing_center_seating_state_v1";
+    const channel = new BroadcastChannel("testing_center_sync_channel");
+    let examState = {};
+
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) examState = JSON.parse(saved);
+    } catch (e) {
+      console.warn("Could not read saved state", e);
+    }
+
+    function broadcastState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(examState));
+        channel.postMessage({ type: "SYNC_STATE", payload: examState });
+      } catch (e) {
+        console.warn("Sync error", e);
+      }
+    }
+
+    channel.onmessage = (event) => {
+      if (event.data && event.data.type === "SYNC_STATE") {
+        examState = event.data.payload || {};
+        renderAll();
+      }
+    };
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        examState = JSON.parse(e.newValue);
+        renderAll();
+      }
+    });
+
+    /**
+     * SEAT COORDINATES & DESK GEOMETRY
+     * Matches "Numbered Testing Center Floor Plan v3.jpg"
+     */
+    const SEATS = [
+      // Left vertical column (3, 2, 1)
+      { id: "3", label: "3", desk: { x: 336, y: 242, w: 32, h: 42 }, chair: { x: 380, y: 263, rot: -90 }, text: { x: 344, y: 268 }, box: { x: 356, y: 256 } },
+      { id: "2", label: "2", desk: { x: 336, y: 284, w: 32, h: 42 }, chair: { x: 380, y: 305, rot: -90 }, text: { x: 344, y: 310 }, box: { x: 356, y: 298 } },
+      { id: "1", label: "1", desk: { x: 336, y: 326, w: 32, h: 42 }, chair: { x: 380, y: 347, rot: -90 }, text: { x: 344, y: 352 }, box: { x: 356, y: 340 } },
+
+      // Top horizontal row (4 to 14)
+      ...[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((num, idx) => {
+        const x = 236 + idx * 37;
+        return {
+          id: String(num),
+          label: String(num),
+          desk: { x, y: 74, w: 37, h: 30 },
+          chair: { x: x + 18.5, y: 117, rot: 0 },
+          text: { x: x + 4, y: 94 },
+          box: { x: x + 21, y: 82 }
+        };
+      }),
+
+      // Top-right angled arc (15 to 20)
+      ...[15, 16, 17, 18, 19, 20].map((num, idx) => {
+        const angleDeg = 18;
+        const rad = (angleDeg * Math.PI) / 180;
+        const baseX = 656 + idx * 33 * Math.cos(rad);
+        const baseY = 76 + idx * 33 * Math.sin(rad);
+        return {
+          id: String(num),
+          label: String(num),
+          angle: angleDeg,
+          desk: { x: baseX, y: baseY, w: 33, h: 28 },
+          chair: { x: baseX + 12, y: baseY + 40, rot: angleDeg },
+          text: { x: baseX + 3, y: baseY + 19 },
+          box: { x: baseX + 18, y: baseY + 8 }
+        };
+      }),
+
+      // Upper-right vertical pair (21, 22)
+      { id: "21", label: "21", desk: { x: 830, y: 168, w: 36, h: 36 }, chair: { x: 817, y: 186, rot: 90 }, text: { x: 834, y: 191 }, box: { x: 851, y: 179 } },
+      { id: "22", label: "22", desk: { x: 830, y: 204, w: 36, h: 36 }, chair: { x: 817, y: 222, rot: 90 }, text: { x: 834, y: 227 }, box: { x: 851, y: 215 } },
+
+      // Room 150 Upper Islands (23-24, 25-26, 27-28)
+      { id: "23", label: "23", desk: { x: 422, y: 174, w: 44, h: 32 }, chair: { x: 436, y: 218, rot: 0 }, text: { x: 426, y: 195 }, box: { x: 446, y: 183 } },
+      { id: "24", label: "24", desk: { x: 466, y: 174, w: 44, h: 32 }, chair: { x: 494, y: 218, rot: 0 }, text: { x: 470, y: 195 }, box: { x: 490, y: 183 } },
+
+      { id: "25", label: "25", desk: { x: 552, y: 174, w: 44, h: 32 }, chair: { x: 566, y: 218, rot: 0 }, text: { x: 556, y: 195 }, box: { x: 576, y: 183 } },
+      { id: "26", label: "26", desk: { x: 596, y: 174, w: 44, h: 32 }, chair: { x: 624, y: 218, rot: 0 }, text: { x: 600, y: 195 }, box: { x: 620, y: 183 } },
+
+      { id: "27", label: "27", desk: { x: 682, y: 174, w: 44, h: 32 }, chair: { x: 696, y: 218, rot: 0 }, text: { x: 686, y: 195 }, box: { x: 706, y: 183 } },
+      { id: "28", label: "28", desk: { x: 726, y: 174, w: 44, h: 32 }, chair: { x: 754, y: 218, rot: 0 }, text: { x: 730, y: 195 }, box: { x: 750, y: 183 } },
+
+      // Room 150 Lower Islands (29-30, 31-32)
+      { id: "29", label: "29", desk: { x: 506, y: 312, w: 44, h: 32 }, chair: { x: 520, y: 356, rot: 0 }, text: { x: 510, y: 333 }, box: { x: 530, y: 321 } },
+      { id: "30", label: "30", desk: { x: 550, y: 312, w: 44, h: 32 }, chair: { x: 578, y: 356, rot: 0 }, text: { x: 554, y: 333 }, box: { x: 574, y: 321 } },
+
+      { id: "31", label: "31", desk: { x: 648, y: 312, w: 44, h: 32 }, chair: { x: 662, y: 356, rot: 0 }, text: { x: 652, y: 333 }, box: { x: 672, y: 321 } },
+      { id: "32", label: "32", desk: { x: 692, y: 312, w: 44, h: 32 }, chair: { x: 720, y: 356, rot: 0 }, text: { x: 696, y: 333 }, box: { x: 716, y: 321 } },
+
+      // Room 150 Right Wall Pair (33, 34)
+      { id: "33", label: "33", desk: { x: 826, y: 288, w: 38, h: 42 }, chair: { x: 812, y: 309, rot: 90 }, text: { x: 830, y: 314 }, box: { x: 848, y: 302 } },
+      { id: "34", label: "34", desk: { x: 826, y: 330, w: 38, h: 42 }, chair: { x: 812, y: 351, rot: 90 }, text: { x: 830, y: 356 }, box: { x: 848, y: 344 } },
+
+      // Room 144 Right Wall Pair (35, 36)
+      { id: "35", label: "35", desk: { x: 826, y: 472, w: 38, h: 42 }, chair: { x: 812, y: 493, rot: 90 }, text: { x: 830, y: 498 }, box: { x: 848, y: 486 } },
+      { id: "36", label: "36", desk: { x: 826, y: 514, w: 38, h: 42 }, chair: { x: 812, y: 535, rot: 90 }, text: { x: 830, y: 540 }, box: { x: 848, y: 528 } },
+
+      // Room 144 Vertical Double-Desks (37-38, 39-40, 41-42)
+      { id: "37", label: "37", desk: { x: 742, y: 424, w: 38, h: 44 }, chair: { x: 728, y: 446, rot: 90 }, text: { x: 746, y: 451 }, box: { x: 764, y: 439 } },
+      { id: "38", label: "38", desk: { x: 742, y: 468, w: 38, h: 44 }, chair: { x: 728, y: 490, rot: 90 }, text: { x: 746, y: 495 }, box: { x: 764, y: 483 } },
+
+      { id: "39", label: "39", desk: { x: 642, y: 424, w: 38, h: 44 }, chair: { x: 628, y: 446, rot: 90 }, text: { x: 646, y: 451 }, box: { x: 664, y: 439 } },
+      { id: "40", label: "40", desk: { x: 642, y: 468, w: 38, h: 44 }, chair: { x: 628, y: 490, rot: 90 }, text: { x: 646, y: 495 }, box: { x: 664, y: 483 } },
+
+      { id: "41", label: "41", desk: { x: 542, y: 424, w: 38, h: 44 }, chair: { x: 528, y: 446, rot: 90 }, text: { x: 546, y: 451 }, box: { x: 564, y: 439 } },
+      { id: "42", label: "42", desk: { x: 542, y: 468, w: 38, h: 44 }, chair: { x: 528, y: 490, rot: 90 }, text: { x: 546, y: 495 }, box: { x: 564, y: 483 } },
+
+      // Room 144 Left Wall Pair (43, 44)
+      { id: "43", label: "43", desk: { x: 356, y: 416, w: 38, h: 42 }, chair: { x: 406, y: 437, rot: -90 }, text: { x: 360, y: 442 }, box: { x: 378, y: 430 } },
+      { id: "44", label: "44", desk: { x: 356, y: 458, w: 38, h: 42 }, chair: { x: 406, y: 479, rot: -90 }, text: { x: 360, y: 484 }, box: { x: 378, y: 472 } },
+
+      // Room 144 Bottom Wall Pair (46, 45)
+      { id: "46", label: "46", desk: { x: 716, y: 542, w: 46, h: 32 }, chair: { x: 734, y: 528, rot: 180 }, text: { x: 721, y: 563 }, box: { x: 742, y: 551 } },
+      { id: "45", label: "45", desk: { x: 762, y: 542, w: 46, h: 32 }, chair: { x: 790, y: 528, rot: 180 }, text: { x: 767, y: 563 }, box: { x: 788, y: 551 } },
+
+      // Private Testing Rooms 144 B and 144 A
+      { id: "144B", label: "144 B", isRoom: true, text: { x: 912, y: 266 }, box: { x: 954, y: 254 } },
+      { id: "144A", label: "144 A", isRoom: true, text: { x: 912, y: 414 }, box: { x: 954, y: 402 } }
+    ];
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const desksLayer = document.getElementById("desks-layer");
+    const seatsLayer = document.getElementById("seats-layer");
+
+    // Draw Desks, Chairs, and Interactive Checkboxes
+    SEATS.forEach((seat) => {
+      if (!seat.isRoom) {
+        const gDesk = document.createElementNS(SVG_NS, "g");
+        if (seat.angle) {
+          gDesk.setAttribute("transform", `rotate(${seat.angle} ${seat.desk.x} ${seat.desk.y})`);
+        }
+        const rect = document.createElementNS(SVG_NS, "rect");
+        rect.setAttribute("x", seat.desk.x);
+        rect.setAttribute("y", seat.desk.y);
+        rect.setAttribute("width", seat.desk.w);
+        rect.setAttribute("height", seat.desk.h);
+        rect.setAttribute("fill", "#ffffff");
+        rect.setAttribute("stroke", "#000000");
+        rect.setAttribute("stroke-width", "1.8");
+        gDesk.appendChild(rect);
+        desksLayer.appendChild(gDesk);
+
+        const chair = document.createElementNS(SVG_NS, "use");
+        chair.setAttribute("href", "#cad-chair");
+        chair.setAttribute("transform", `translate(${seat.chair.x}, ${seat.chair.y}) rotate(${seat.chair.rot})`);
+        desksLayer.appendChild(chair);
+      }
+
+      // Interactive Seat Node (Accessible Role + Keyboard Focusable)
+      const gSeat = document.createElementNS(SVG_NS, "g");
+      gSeat.setAttribute("class", "seat-node");
+      gSeat.setAttribute("id", `seat-node-${seat.id}`);
+      gSeat.setAttribute("role", "button");
+      gSeat.setAttribute("tabindex", "0");
+      gSeat.setAttribute("aria-label", `Seat ${seat.label}: Available`);
+      if (seat.angle) {
+        gSeat.setAttribute("transform", `rotate(${seat.angle} ${seat.desk.x} ${seat.desk.y})`);
+      }
+
+      // Seat Number or Room Label
+      const text = document.createElementNS(SVG_NS, "text");
+      text.setAttribute("x", seat.text.x);
+      text.setAttribute("y", seat.text.y);
+      text.setAttribute("class", seat.isRoom ? "room-label-text" : "seat-label-text");
+      text.textContent = seat.label;
+      gSeat.appendChild(text);
+
+      // 13px x 13px Checkbox matching text height
+      const cbRect = document.createElementNS(SVG_NS, "rect");
+      cbRect.setAttribute("x", seat.box.x);
+      cbRect.setAttribute("y", seat.box.y);
+      cbRect.setAttribute("width", "13");
+      cbRect.setAttribute("height", "13");
+      cbRect.setAttribute("rx", "2");
+      cbRect.setAttribute("fill", "#ffffff");
+      cbRect.setAttribute("stroke", "#1e293b");
+      cbRect.setAttribute("stroke-width", "1.5");
+      cbRect.setAttribute("class", "seat-checkbox-bg");
+      cbRect.setAttribute("id", `cb-bg-${seat.id}`);
+      gSeat.appendChild(cbRect);
+
+      // Icon container inside the 13x13 box (Checkmark, Clock, or X)
+      const iconGroup = document.createElementNS(SVG_NS, "g");
+      iconGroup.setAttribute("id", `cb-icon-${seat.id}`);
+      iconGroup.setAttribute("transform", `translate(${seat.box.x}, ${seat.box.y})`);
+      gSeat.appendChild(iconGroup);
+
+      // Click & Keyboard Handlers
+      gSeat.addEventListener("click", () => handleSeatClick(seat.id));
+      gSeat.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleSeatClick(seat.id);
+        }
+      });
+
+      // Hover & Focus Tooltip
+      gSeat.addEventListener("mouseenter", (e) => showTooltip(e, seat));
+      gSeat.addEventListener("mousemove", (e) => moveTooltip(e));
+      gSeat.addEventListener("mouseleave", hideTooltip);
+      gSeat.addEventListener("focus", (e) => {
+        const rect = gSeat.getBoundingClientRect();
+        showTooltip({ clientX: rect.left + 10, clientY: rect.top }, seat);
+      });
+      gSeat.addEventListener("blur", hideTooltip);
+
+      seatsLayer.appendChild(gSeat);
+    });
+
+    /**
+     * AUDIO CHIME FOR EXPIRED TIMERS (Web Audio API - zero external files)
+     */
+    function playExpiredChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.16);
+          gain.gain.setValueAtTime(0.18, now + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.16);
+          osc.stop(now + i * 0.16 + 0.45);
+        });
+      } catch (e) {
+        console.warn("Audio alert blocked until user interaction", e);
+      }
+    }
+
+    /**
+     * NOTIFICATIONS & SCREEN READER ANNOUNCEMENTS
+     */
+    const toastContainer = document.getElementById("toast-container");
+    const srAnnouncer = document.getElementById("sr-announcer");
+
+    function announceSR(msg) {
+      srAnnouncer.textContent = "";
+      setTimeout(() => {
+        srAnnouncer.textContent = msg;
+      }, 50);
+    }
+
+    function showToast(type, title, message, autoDismissMs = 0) {
+      const toast = document.createElement("div");
+      toast.className = `toast ${type === "warning" ? "toast-warning" : "toast-expired"}`;
+      toast.setAttribute("role", "alert");
+
+      const body = document.createElement("div");
+      body.className = "toast-body";
+      body.innerHTML = `<strong>${title}</strong><span>${message}</span>`;
+
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "toast-close";
+      closeBtn.textContent = "Dismiss";
+      closeBtn.setAttribute("aria-label", `Dismiss notification: ${title}`);
+      closeBtn.onclick = () => toast.remove();
+
+      toast.appendChild(body);
+      toast.appendChild(closeBtn);
+      toastContainer.appendChild(toast);
+
+      announceSR(`${title}. ${message}`);
+
+      if (autoDismissMs > 0) {
+        setTimeout(() => {
+          if (toast.parentNode) toast.remove();
+        }, autoDismissMs);
+      }
+    }
+
+    /**
+     * FORMAT TIME HELPERS
+     */
+    function getRemainingMs(entry) {
+      if (!entry) return 0;
+      if (entry.isPaused) return Math.max(0, entry.remainingMsWhenPaused);
+      return Math.max(0, entry.endTimeMs - Date.now());
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.ceil(ms / 1000);
+      const hrs = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, "0");
+      return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+    }
+
+    /**
+     * TOOLTIP LOGIC
+     */
+    const tooltipEl = document.getElementById("seat-tooltip");
+    let hoveredSeatId = null;
+
+    function showTooltip(e, seat) {
+      hoveredSeatId = seat.id;
+      updateTooltipContent(seat);
+      tooltipEl.style.display = "block";
+      moveTooltip(e);
+    }
+
+    function moveTooltip(e) {
+      if (tooltipEl.style.display !== "block") return;
+      tooltipEl.style.left = `${Math.min(window.innerWidth - 180, e.clientX + 14)}px`;
+      tooltipEl.style.top = `${Math.min(window.innerHeight - 90, e.clientY + 14)}px`;
+    }
+
+    function hideTooltip() {
+      hoveredSeatId = null;
+      tooltipEl.style.display = "none";
+    }
+
+    function updateTooltipContent(seat) {
+      const entry = examState[seat.id];
+      if (!entry) {
+        tooltipEl.innerHTML = `<div class="tt-seat">Seat ${seat.label}</div><div>Status: Available</div>`;
+        return;
+      }
+      const rem = getRemainingMs(entry);
+      const statusText = rem === 0 ? "TIME EXPIRED" : entry.isPaused ? "PAUSED" : formatDuration(rem);
+      tooltipEl.innerHTML = `
+        <div class="tt-seat">Seat ${seat.label}</div>
+        <div><strong>Student:</strong> ${entry.initials}</div>
+        <div><strong>Time Left:</strong> ${statusText}</div>
+      `;
+    }
+
+    /**
+     * RENDER CHECKBOX ICONS & SUMMARY SIDEBAR
+     */
+    const summaryList = document.getElementById("summary-list");
+    const activeCountEl = document.getElementById("active-count");
+
+    function renderAll() {
+      const activeEntries = [];
+
+      SEATS.forEach((seat) => {
+        const entry = examState[seat.id];
+        const bg = document.getElementById(`cb-bg-${seat.id}`);
+        const iconG = document.getElementById(`cb-icon-${seat.id}`);
+        const node = document.getElementById(`seat-node-${seat.id}`);
+        iconG.innerHTML = "";
+
+        if (!entry) {
+          bg.setAttribute("fill", "#ffffff");
+          bg.setAttribute("stroke", "#1e293b");
+          node.setAttribute("aria-label", `Seat ${seat.label}: Available. Click to assign student and timer.`);
+          return;
+        }
+
+        const remMs = getRemainingMs(entry);
+        const fiveMinMs = 5 * 60 * 1000;
+
+        // Trigger 5-minute warning once
+        if (remMs > 0 && remMs <= fiveMinMs && !entry.warned5Min && !entry.isPaused) {
+          entry.warned5Min = true;
+          broadcastState();
+          showToast(
+            "warning",
+            `5 Minutes Remaining — Seat ${seat.label} (${entry.initials})`,
+            "Exam timer has 5 minutes or less left.",
+            15000
+          );
+        }
+
+        // Trigger Time Expired alert once
+        if (remMs === 0 && !entry.alertedExpired) {
+          entry.alertedExpired = true;
+          broadcastState();
+          playExpiredChime();
+          showToast(
+            "expired",
+            `TIME UP — Seat ${seat.label} (${entry.initials})`,
+            "Exam time has expired. Click Dismiss to acknowledge.",
+            0
+          );
+        }
+
+        let statusClass = "status-active";
+        let statusLabel = "Active";
+
+        if (remMs === 0) {
+          // Red box with X
+          bg.setAttribute("fill", "#dc2626");
+          bg.setAttribute("stroke", "#991b1b");
+          iconG.innerHTML = `<path d="M 3,3 L 10,10 M 10,3 L 3,10" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>`;
+          statusClass = "status-expired";
+          statusLabel = "Time Up";
+        } else if (remMs <= fiveMinMs) {
+          // Yellow box with clock icon
+          bg.setAttribute("fill", "#eab308");
+          bg.setAttribute("stroke", "#854d0e");
+          iconG.innerHTML = `
+            <circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="#0f172a" stroke-width="1.3"/>
+            <path d="M 6.5,4 L 6.5,6.5 L 8.5,7.5" fill="none" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round"/>
+          `;
+          statusClass = "status-warning";
+          statusLabel = "5 Min Warning";
+        } else {
+          // Green box with checkmark
+          bg.setAttribute("fill", "#16a34a");
+          bg.setAttribute("stroke", "#14532d");
+          iconG.innerHTML = `<path d="M 2.8,6.8 L 5.4,9.4 L 10.4,3.6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+          statusClass = entry.isPaused ? "status-paused" : "status-active";
+          statusLabel = entry.isPaused ? "Paused" : "Active";
+        }
+
+        node.setAttribute(
+          "aria-label",
+          `Seat ${seat.label}, Student ${entry.initials}, ${statusLabel}, ${formatDuration(remMs)} remaining. Click to manage timer.`
+        );
+
+        activeEntries.push({
+          seat,
+          entry,
+          remMs,
+          statusClass,
+          statusLabel
+        });
+
+        if (hoveredSeatId === seat.id) {
+          updateTooltipContent(seat);
+        }
+      });
+
+      // Update Right Sidebar Summary
+      activeCountEl.textContent = activeEntries.length;
+      if (activeEntries.length === 0) {
+        summaryList.innerHTML = `<div class="summary-empty">No active exams. Click any seat checkbox on the map to start a timer.</div>`;
+      } else {
+        // Sort by least time remaining first
+        activeEntries.sort((a, b) => a.remMs - b.remMs);
+        summaryList.innerHTML = "";
+        activeEntries.forEach(({ seat, entry, remMs, statusClass, statusLabel }) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `summary-card ${statusClass}`;
+          btn.setAttribute("aria-label", `Manage Seat ${seat.label}, ${entry.initials}, ${formatDuration(remMs)}`);
+          btn.innerHTML = `
+            <div class="sc-left">
+              <span class="sc-seat">Seat ${seat.label}</span>
+              <span class="sc-initials">${entry.initials}</span>
+            </div>
+            <div class="sc-right">
+              <div class="sc-time">${formatDuration(remMs)}</div>
+              <div class="sc-status-tag">${statusLabel}</div>
+            </div>
+          `;
+          btn.addEventListener("click", () => handleSeatClick(seat.id));
+          summaryList.appendChild(btn);
+        });
+      }
+
+      // If Manage Modal is open, keep live clock updated
+      if (activeManageSeatId && examState[activeManageSeatId]) {
+        const mEntry = examState[activeManageSeatId];
+        document.getElementById("manage-remaining-display").textContent = formatDuration(getRemainingMs(mEntry));
+      }
+    }
+
+    /**
+     * MODAL 1: START TIMER WORKFLOW
+     */
+    const modalStart = document.getElementById("modal-start");
+    const inputInitials = document.getElementById("input-initials");
+    const inputMinutes = document.getElementById("input-minutes");
+    const totalPreview = document.getElementById("total-time-preview");
+    let pendingStartSeatId = null;
+    let selectedExtraPct = 0;
+
+    function updateCalculatedPreview() {
+      const base = Math.max(1, parseInt(inputMinutes.value, 10) || 0);
+      const totalMins = Math.round(base * (1 + selectedExtraPct / 100));
+      totalPreview.textContent = `${totalMins} min (${formatDuration(totalMins * 60000)})`;
+    }
+
+    document.querySelectorAll(".time-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".time-preset").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        inputMinutes.value = btn.dataset.mins;
+        updateCalculatedPreview();
+      });
+    });
+
+    inputMinutes.addEventListener("input", () => {
+      document.querySelectorAll(".time-preset").forEach((b) => {
+        b.classList.toggle("selected", b.dataset.mins === inputMinutes.value);
+      });
+      updateCalculatedPreview();
+    });
+
+    document.querySelectorAll(".extra-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".extra-preset").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        selectedExtraPct = parseInt(btn.dataset.extra, 10);
+        updateCalculatedPreview();
+      });
+    });
+
+    function openStartModal(seatId) {
+      pendingStartSeatId = seatId;
+      const seat = SEATS.find((s) => s.id === seatId);
+      document.getElementById("modal-start-seat-label").textContent = `Assigning Seat ${seat.label}`;
+      inputInitials.value = "";
+      inputMinutes.value = "60";
+      selectedExtraPct = 0;
+      document.querySelectorAll(".time-preset").forEach((b) => b.classList.toggle("selected", b.dataset.mins === "60"));
+      document.querySelectorAll(".extra-preset").forEach((b) => b.classList.toggle("selected", b.dataset.extra === "0"));
+      updateCalculatedPreview();
+      modalStart.classList.add("open");
+      setTimeout(() => inputInitials.focus(), 40);
+    }
+
+    document.getElementById("btn-cancel-start").addEventListener("click", () => {
+      modalStart.classList.remove("open");
+      pendingStartSeatId = null;
+    });
+
+    document.getElementById("form-start-timer").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!pendingStartSeatId) return;
+      const initials = inputInitials.value.trim().toUpperCase();
+      const base = Math.max(1, parseInt(inputMinutes.value, 10) || 60);
+      const totalMins = Math.round(base * (1 + selectedExtraPct / 100));
+      const durationMs = totalMins * 60 * 1000;
+
+      examState[pendingStartSeatId] = {
+        initials,
+        totalMinutes: totalMins,
+        endTimeMs: Date.now() + durationMs,
+        remainingMsWhenPaused: durationMs,
+        isPaused: false,
+        warned5Min: totalMins <= 5,
+        alertedExpired: false
+      };
+
+      broadcastState();
+      renderAll();
+      modalStart.classList.remove("open");
+      announceSR(`Started ${totalMins} minute timer for ${initials} at Seat ${pendingStartSeatId}.`);
+      pendingStartSeatId = null;
+    });
+
+    /**
+     * MODAL 2: MANAGE ACTIVE TIMER WORKFLOW
+     */
+    const modalManage = document.getElementById("modal-manage");
+    const confirmBox = document.getElementById("turnoff-confirm-box");
+    const btnTogglePause = document.getElementById("btn-toggle-pause");
+    let activeManageSeatId = null;
+
+    function handleSeatClick(seatId) {
+      if (!examState[seatId]) {
+        openStartModal(seatId);
+      } else {
+        openManageModal(seatId);
+      }
+    }
+
+    function openManageModal(seatId) {
+      activeManageSeatId = seatId;
+      const seat = SEATS.find((s) => s.id === seatId);
+      const entry = examState[seatId];
+      document.getElementById("modal-manage-info").textContent = `Seat ${seat.label} — Student: ${entry.initials}`;
+      document.getElementById("manage-remaining-display").textContent = formatDuration(getRemainingMs(entry));
+      btnTogglePause.textContent = entry.isPaused ? "Resume Timer" : "Pause Timer";
+      confirmBox.classList.remove("visible");
+      modalManage.classList.add("open");
+      setTimeout(() => document.getElementById("input-add-mins").focus(), 40);
+    }
+
+    document.getElementById("btn-add-time").addEventListener("click", () => {
+      if (!activeManageSeatId || !examState[activeManageSeatId]) return;
+      const addMins = parseInt(document.getElementById("input-add-mins").value, 10) || 0;
+      if (addMins <= 0) return;
+
+      const addMs = addMins * 60 * 1000;
+      const entry = examState[activeManageSeatId];
+
+      if (entry.isPaused) {
+        entry.remainingMsWhenPaused += addMs;
+      } else {
+        const currentRem = getRemainingMs(entry);
+        entry.endTimeMs = Date.now() + currentRem + addMs;
+      }
+
+      if (getRemainingMs(entry) > 5 * 60 * 1000) entry.warned5Min = false;
+      if (getRemainingMs(entry) > 0) entry.alertedExpired = false;
+
+      broadcastState();
+      renderAll();
+      announceSR(`Added ${addMins} minutes to Seat ${activeManageSeatId}.`);
+    });
+
+    btnTogglePause.addEventListener("click", () => {
+      if (!activeManageSeatId || !examState[activeManageSeatId]) return;
+      const entry = examState[activeManageSeatId];
+
+      if (!entry.isPaused) {
+        entry.remainingMsWhenPaused = getRemainingMs(entry);
+        entry.isPaused = true;
+        btnTogglePause.textContent = "Resume Timer";
+      } else {
+        entry.endTimeMs = Date.now() + entry.remainingMsWhenPaused;
+        entry.isPaused = false;
+        btnTogglePause.textContent = "Pause Timer";
+      }
+
+      broadcastState();
+      renderAll();
+    });
+
+    document.getElementById("btn-prompt-turnoff").addEventListener("click", () => {
+      confirmBox.classList.add("visible");
+    });
+
+    document.getElementById("btn-cancel-turnoff").addEventListener("click", () => {
+      confirmBox.classList.remove("visible");
+    });
+
+    document.getElementById("btn-confirm-turnoff").addEventListener("click", () => {
+      if (!activeManageSeatId) return;
+      delete examState[activeManageSeatId];
+      broadcastState();
+      renderAll();
+      modalManage.classList.remove("open");
+      announceSR(`Cleared timer for Seat ${activeManageSeatId}.`);
+      activeManageSeatId = null;
+    });
+
+    document.getElementById("btn-close-manage").addEventListener("click", () => {
+      modalManage.classList.remove("open");
+      activeManageSeatId = null;
+    });
+
+    /**
+     * COLLAPSIBLE RIGHT SIDEBAR
+     */
+    const sidebar = document.getElementById("summary-sidebar");
+    const btnToggleSidebar = document.getElementById("btn-toggle-sidebar");
+    btnToggleSidebar.addEventListener("click", () => {
+      const collapsed = sidebar.classList.toggle("collapsed");
+      btnToggleSidebar.setAttribute("aria-expanded", String(!collapsed));
+      btnToggleSidebar.innerHTML = collapsed ? "&laquo;" : "&raquo;";
+    });
+
+    /**
+     * END OF DAY RESET (HIDDEN AFTER 9:00 AM AND BEFORE 4:00 PM) + PIN 8193
+     */
+    const btnEodReset = document.getElementById("btn-eod-reset");
+    const modalPin = document.getElementById("modal-pin");
+    const inputPin = document.getElementById("input-pin");
+    const pinError = document.getElementById("pin-error");
+
+    function updateEodButtonVisibility() {
+      const hour = new Date().getHours();
+      // Hidden between 9:00 AM (9) and 3:59 PM (15); visible before 9 AM or 4:00 PM (16) onward
+      const isRestrictedWindow = hour >= 9 && hour < 16;
+      btnEodReset.style.display = isRestrictedWindow ? "none" : "inline-flex";
+    }
+
+    btnEodReset.addEventListener("click", () => {
+      inputPin.value = "";
+      pinError.style.display = "none";
+      modalPin.classList.add("open");
+      setTimeout(() => inputPin.focus(), 40);
+    });
+
+    document.getElementById("btn-cancel-pin").addEventListener("click", () => {
+      modalPin.classList.remove("open");
+    });
+
+    document.getElementById("form-pin-reset").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (inputPin.value.trim() === "8193") {
+        examState = {};
+        broadcastState();
+        renderAll();
+        modalPin.classList.remove("open");
+        announceSR("All seats and exam timers have been cleared.");
+      } else {
+        pinError.style.display = "block";
+        inputPin.select();
+      }
+    });
+
+    // Close open modals on Escape key
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        modalStart.classList.remove("open");
+        modalManage.classList.remove("open");
+        modalPin.classList.remove("open");
+      }
+    });
+
+    // Main 1-second heartbeat loop
+    updateEodButtonVisibility();
+    renderAll();
+    setInterval(() => {
+      renderAll();
+      updateEodButtonVisibility();
+    }, 1000);
+  </script>
+</body>
+</html>
